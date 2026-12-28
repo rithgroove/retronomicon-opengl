@@ -4,6 +4,7 @@
 #include "retronomicon/input/key.h"
 #include "glfw_key.h"   // toGLFWKey()
 #include <GLFW/glfw3.h>
+#include <bitset>
 #include <vector>
 #include <string>
 
@@ -29,6 +30,7 @@ namespace retronomicon::opengl::input {
     private:
         GLFWwindow* m_window;
         std::vector<std::string> m_events;
+        std::bitset<static_cast<std::size_t>(Key::Count)> m_pressed; ///< As of the last poll.
 
         mutable double m_mouseX;
         mutable double m_mouseY;

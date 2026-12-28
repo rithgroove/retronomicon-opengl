@@ -134,4 +134,36 @@ namespace retronomicon::opengl::input {
         }
     }
 
+    /// The gamepad button for a key, or -1. GLFW reports L2 and R2 as axes, see toGLFWTrigger().
+    inline int toGLFWButton(retronomicon::input::Key key) {
+        using retronomicon::input::Key;
+
+        switch (key) {
+            case Key::PadA:      return GLFW_GAMEPAD_BUTTON_A;
+            case Key::PadB:      return GLFW_GAMEPAD_BUTTON_B;
+            case Key::PadX:      return GLFW_GAMEPAD_BUTTON_X;
+            case Key::PadY:      return GLFW_GAMEPAD_BUTTON_Y;
+            case Key::PadUp:     return GLFW_GAMEPAD_BUTTON_DPAD_UP;
+            case Key::PadDown:   return GLFW_GAMEPAD_BUTTON_DPAD_DOWN;
+            case Key::PadLeft:   return GLFW_GAMEPAD_BUTTON_DPAD_LEFT;
+            case Key::PadRight:  return GLFW_GAMEPAD_BUTTON_DPAD_RIGHT;
+            case Key::PadL1:     return GLFW_GAMEPAD_BUTTON_LEFT_BUMPER;
+            case Key::PadR1:     return GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER;
+            case Key::PadSelect: return GLFW_GAMEPAD_BUTTON_BACK;
+            case Key::PadStart:  return GLFW_GAMEPAD_BUTTON_START;
+            case Key::PadMenu:   return GLFW_GAMEPAD_BUTTON_GUIDE;
+            default:             return -1;
+        }
+    }
+
+    inline int toGLFWTrigger(retronomicon::input::Key key) {
+        using retronomicon::input::Key;
+
+        switch (key) {
+            case Key::PadL2: return GLFW_GAMEPAD_AXIS_LEFT_TRIGGER;
+            case Key::PadR2: return GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER;
+            default:         return -1;
+        }
+    }
+
 } // namespace retronomicon::opengl::input

@@ -1,10 +1,15 @@
 #include "retronomicon/input/glfw_raw_input.h"
 #include "retronomicon/input/glfw_key.h"
 
+#include <algorithm>
+
 namespace retronomicon::opengl::input {
 
     GLFWRawInput::GLFWRawInput(GLFWwindow* window)
         : m_window(window), m_mouseX(0.0), m_mouseY(0.0), m_mouseButtons(0) {
+        // Keep a press until poll() has read it, even if the key is already up again.
+        glfwSetInputMode(m_window, GLFW_STICKY_KEYS, GLFW_TRUE);
+        glfwSetInputMode(m_window, GLFW_STICKY_MOUSE_BUTTONS, GLFW_TRUE);
     }
 
     void GLFWRawInput::poll() {
@@ -22,16 +27,49 @@ namespace retronomicon::opengl::input {
             m_mouseY *= double(outputHeight) / windowHeight;
         }
 
+        std::vector<GLFWgamepadstate> gamepads;
+        for (int id = GLFW_JOYSTICK_1; id <= GLFW_JOYSTICK_LAST; ++id) {
+            GLFWgamepadstate gamepad;
+            if (glfwGetGamepadState(id, &gamepad)) gamepads.push_back(gamepad);
+        }
+
+        // Read all keys here, because reading a sticky key resets it.
+        const auto isDown = [&](Key key) {
+            const int button = toGLFWButton(key);
+            if (button >= 0) {
+                return std::any_of(gamepads.begin(), gamepads.end(), [&](const auto& gamepad) {
+                    return gamepad.buttons[button] == GLFW_PRESS;
+                });
+            }
+            const int trigger = toGLFWTrigger(key);
+            if (trigger >= 0) {
+                // GLFW reports triggers from -1 to 1.
+                return std::any_of(gamepads.begin(), gamepads.end(), [&](const auto& gamepad) {
+                    return gamepad.axes[trigger] > 0.0f;
+                });
+            }
+            const int code = toGLFWKey(key);
+            if (code < 0) return false;
+            const auto read = [&] {
+                return (code <= GLFW_MOUSE_BUTTON_LAST ? glfwGetMouseButton(m_window, code)
+                                                       : glfwGetKey(m_window, code)) == GLFW_PRESS;
+            };
+            // A released sticky key still reads as pressed once. That is a new tap only if
+            // the key was up before. Otherwise the second read gives its real state.
+            const bool pressed = read();
+            return pressed && isKeyPressed(key) ? read() : pressed;
+        };
+        for (std::size_t i = 0; i < m_pressed.size(); ++i) {
+            m_pressed.set(i, isDown(static_cast<Key>(i)));
+        }
+
         m_mouseButtons = 0;
-        if (glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
-            m_mouseButtons |= 1 << 0;
-        if (glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
-            m_mouseButtons |= 1 << 1;
-        if (glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_MIDDLE) == GLFW_PRESS)
-            m_mouseButtons |= 1 << 2;
+        if (isKeyPressed(Key::MouseLeft)) m_mouseButtons |= 1 << 0;
+        if (isKeyPressed(Key::MouseRight)) m_mouseButtons |= 1 << 1;
+        if (isKeyPressed(Key::MouseMiddle)) m_mouseButtons |= 1 << 2;
 
         // Example: push some events (optional — placeholder)
-        if (glfwGetKey(m_window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
+        if (isKeyPressed(Key::Escape)) {
             m_events.push_back("ESCAPE_PRESSED");
         }
     }
@@ -48,18 +86,9 @@ namespace retronomicon::opengl::input {
         return glfwWindowShouldClose(m_window) == GLFW_TRUE;
     }
 
-    bool GLFWRawInput::isKeyPressed(retronomicon::input::Key key) const {
-        int glfwKey = toGLFWKey(key);
-        if (glfwKey < 0)
-            return false;
-
-        // Mouse buttons
-        if (glfwKey >= GLFW_MOUSE_BUTTON_1 && glfwKey <= GLFW_MOUSE_BUTTON_8) {
-            return glfwGetMouseButton(m_window, glfwKey) == GLFW_PRESS;
-        }
-
-        // Keyboard
-        return glfwGetKey(m_window, glfwKey) == GLFW_PRESS;
+    bool GLFWRawInput::isKeyPressed(Key key) const {
+        const auto index = static_cast<std::size_t>(key);
+        return index < m_pressed.size() && m_pressed.test(index);
     }
 
     int GLFWRawInput::getMouseX() const {
