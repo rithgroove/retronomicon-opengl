@@ -63,7 +63,8 @@ namespace retronomicon::opengl::graphics {
         /**
          * @brief Handles a window resize event.
          *
-         * Updates internal dimensions and adjusts the OpenGL viewport.
+         * Updates the stored window dimensions. OpenGLRenderer follows
+         * the framebuffer size itself.
          *
          * @param newWidth New window width in pixels.
          * @param newHeight New window height in pixels.

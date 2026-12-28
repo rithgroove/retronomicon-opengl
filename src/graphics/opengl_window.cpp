@@ -77,8 +77,7 @@ void OpenGLWindow::toggleFullscreen() {
 void OpenGLWindow::handleResize(int newWidth, int newHeight) {
     m_width  = newWidth;
     m_height = newHeight;
-
-    glViewport(0, 0, m_width, m_height);
+    // OpenGLRenderer updates the viewport from the framebuffer size.
 }
 
 void OpenGLWindow::swapBuffers() {

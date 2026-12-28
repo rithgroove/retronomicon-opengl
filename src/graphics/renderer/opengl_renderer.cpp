@@ -26,8 +26,7 @@ void OpenGLRenderer::init() {
 
     glfwMakeContextCurrent(m_window);
 
-    // --- Viewport & Clear Color ---
-    glViewport(0, 0, m_width, m_height);
+    // --- Clear Color ---
     glClearColor(defaultClearColor.r(), defaultClearColor.g(), defaultClearColor.b(), 1.0f);
 
     // Atlas regions must never interpolate across a neighbouring texel.
@@ -102,16 +101,8 @@ void OpenGLRenderer::init() {
 
     glBindVertexArray(0);
 
-    // --- Projection Uniform ---
-    glm::mat4 projection = glm::ortho(
-        0.0f, (float)m_width,
-        (float)m_height, 0.0f,
-        -1.0f, 1.0f
-    );
-
-    glUseProgram(m_shaderProgram);
-    GLint projLoc = glGetUniformLocation(m_shaderProgram, "uProjection");
-    glUniformMatrix4fv(projLoc, 1, GL_FALSE, &projection[0][0]);
+    m_width = m_height = 0; // Force the first viewport and projection update.
+    updateOutputSize();
 
     m_initialized = true;
 
@@ -119,9 +110,29 @@ void OpenGLRenderer::init() {
               << glGetString(GL_VERSION) << std::endl;
 }
 
+void OpenGLRenderer::updateOutputSize() {
+    int width = 0, height = 0;
+    glfwGetFramebufferSize(m_window, &width, &height);
+    // Keep the last usable size while the window is minimized.
+    if (width <= 0 || height <= 0 || (width == m_width && height == m_height)) return;
+    m_width = width;
+    m_height = height;
+
+    glViewport(0, 0, m_width, m_height);
+    const glm::mat4 projection = glm::ortho(
+        0.0f, (float)m_width,
+        (float)m_height, 0.0f,
+        -1.0f, 1.0f
+    );
+    glUseProgram(m_shaderProgram);
+    glUniformMatrix4fv(glGetUniformLocation(m_shaderProgram, "uProjection"),
+                       1, GL_FALSE, &projection[0][0]);
+}
+
 void OpenGLRenderer::clear() {
-    if (m_initialized)
-        glClear(GL_COLOR_BUFFER_BIT);
+    if (!m_initialized) return;
+    updateOutputSize();
+    glClear(GL_COLOR_BUFFER_BIT);
 }
 
 void OpenGLRenderer::show() {

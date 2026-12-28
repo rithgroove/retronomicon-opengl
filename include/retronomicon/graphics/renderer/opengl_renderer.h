@@ -136,6 +136,13 @@ namespace retronomicon::opengl::graphics::renderer {
 
     private:
         /**
+         * @brief Matches the viewport and projection to the framebuffer.
+         *
+         * Requires the shader program and a current context.
+         */
+        void updateOutputSize();
+
+        /**
          * @brief Compiles an OpenGL shader.
          *
          * @param type Shader type (e.g. GL_VERTEX_SHADER).
