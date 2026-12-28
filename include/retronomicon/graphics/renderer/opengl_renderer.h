@@ -166,7 +166,7 @@ namespace retronomicon::opengl::graphics::renderer {
 
         /** @brief Appends two triangles, or nothing if the crop is invalid. */
         void appendQuad(const Texture& texture, const Rect& target, const Rect& source,
-                        float rotation, float alpha, const Color& color);
+                        float rotation, float alpha, const Color& color, bool flipX = false);
 
         /** @brief Draws and empties the collected vertices. */
         void drawVertices(const Texture& texture, bool crop);

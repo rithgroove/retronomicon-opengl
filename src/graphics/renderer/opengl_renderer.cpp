@@ -206,27 +206,31 @@ void OpenGLRenderer::renderBatch(const retronomicon::graphics::renderer::DrawCom
     }
     for (std::size_t i = 0; i < count; ++i) {
         const auto& command = commands[i];
-        appendQuad(*glTex, command.destination, command.source, command.rotation, 1.0f, command.tint);
+        appendQuad(*glTex, command.destination, command.source, command.rotation, 1.0f, command.tint,
+                   command.flipX);
     }
     drawVertices(*glTex, QuadParameters(first.destination, first.source, 1, first.tint).isCrop(*glTex));
 }
 
 void OpenGLRenderer::appendQuad(const Texture& texture, const Rect& target, const Rect& source,
-                                float rotation, float alpha, const Color& color) {
+                                float rotation, float alpha, const Color& color, bool flipX) {
     const QuadParameters quad(target, source, alpha, color);
     if (!quad.fits(texture)) return;
 
     const float radians = glm::radians(rotation);
     const float cosine = std::cos(radians), sine = std::sin(radians);
     const float texW = texture.getWidth(), texH = texture.getHeight();
+    // Stay just inside a crop. An edge on the centre of a pixel would otherwise
+    // show the next picture of an atlas.
+    const float inset = quad.isCrop(texture) ? 0.01f : 0.0f;
     const auto corner = [&](float x, float y) {
         // Rotate around the anchor, which sits at the target position.
         const float localX = x * target.getWidth() - quad.pivot.x;
         const float localY = y * target.getHeight() - quad.pivot.y;
         return Vertex{target.getX() + localX * cosine - localY * sine,
                       target.getY() + localX * sine + localY * cosine,
-                      (quad.source.getX() + x * quad.source.getWidth()) / texW,
-                      (quad.source.getY() + y * quad.source.getHeight()) / texH,
+                      (quad.source.getX() + inset + (flipX ? 1 - x : x) * (quad.source.getWidth() - 2 * inset)) / texW,
+                      (quad.source.getY() + inset + y * (quad.source.getHeight() - 2 * inset)) / texH,
                       quad.tint.r(), quad.tint.g(), quad.tint.b(), quad.tint.a()};
     };
     const Vertex topLeft = corner(0, 0), topRight = corner(1, 0);
