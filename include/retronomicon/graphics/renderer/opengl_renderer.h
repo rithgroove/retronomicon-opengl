@@ -3,7 +3,10 @@
 #include "retronomicon/graphics/renderer/i_renderer.h"
 #include "retronomicon/graphics/opengl_color.h"
 
+#include <cstddef>
+#include <optional>
 #include <string>
+#include <vector>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 
@@ -112,6 +115,22 @@ namespace retronomicon::opengl::graphics::renderer {
                         const Color& color = Color::White()) override;
 
         /**
+         * @brief Maps drawing units to part of the framebuffer.
+         *
+         * @param viewport Destination in output pixels from the top left.
+         * @param units Size of the drawing area that fills the viewport.
+         */
+        void setViewport(const retronomicon::graphics::renderer::Viewport& viewport,
+                         const Vec2& units) override;
+
+        /** @brief Limits drawing with the scissor test, or removes the limit. */
+        void setClip(const std::optional<retronomicon::graphics::renderer::Viewport>& area) override;
+
+        /** @brief Draws every quad of a batch in one call. */
+        void renderBatch(const retronomicon::graphics::renderer::DrawCommand* commands,
+                         std::size_t count) override;
+
+        /**
          * @brief Gets the current render width.
          *
          * @return Width in pixels.
@@ -136,11 +155,21 @@ namespace retronomicon::opengl::graphics::renderer {
 
     private:
         /**
-         * @brief Matches the viewport and projection to the framebuffer.
-         *
-         * Requires the shader program and a current context.
+         * @brief Reads the framebuffer size.
          */
         void updateOutputSize();
+
+        /** @brief Position, texture coordinate, and tint of one triangle corner. */
+        struct Vertex {
+            float x, y, u, v, r, g, b, a;
+        };
+
+        /** @brief Appends two triangles, or nothing if the crop is invalid. */
+        void appendQuad(const Texture& texture, const Rect& target, const Rect& source,
+                        float rotation, float alpha, const Color& color);
+
+        /** @brief Draws and empties the collected vertices. */
+        void drawVertices(const Texture& texture, bool crop);
 
         /**
          * @brief Compiles an OpenGL shader.
@@ -179,6 +208,13 @@ namespace retronomicon::opengl::graphics::renderer {
         unsigned int m_VBO = 0;
 
         unsigned int m_cropSampler = 0;
+
+        /** Vertices of the batch being built. Kept to reuse its memory. */
+        std::vector<Vertex> m_vertices;
+
+        /** Size and next free position of the vertex buffer, in vertices */
+        std::size_t m_bufferSize = 0;
+        std::size_t m_bufferNext = 0;
 
         /** Active shader program */
         unsigned int m_shaderProgram = 0;

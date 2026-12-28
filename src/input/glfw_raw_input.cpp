@@ -13,6 +13,14 @@ namespace retronomicon::opengl::input {
 
         // Mouse state
         glfwGetCursorPos(m_window, &m_mouseX, &m_mouseY);
+        // Report output pixels, which differ from window units on high-DPI displays.
+        int windowWidth = 0, windowHeight = 0, outputWidth = 0, outputHeight = 0;
+        glfwGetWindowSize(m_window, &windowWidth, &windowHeight);
+        glfwGetFramebufferSize(m_window, &outputWidth, &outputHeight);
+        if (windowWidth > 0 && windowHeight > 0) {
+            m_mouseX *= double(outputWidth) / windowWidth;
+            m_mouseY *= double(outputHeight) / windowHeight;
+        }
 
         m_mouseButtons = 0;
         if (glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
