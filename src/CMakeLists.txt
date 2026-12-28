@@ -1,6 +1,7 @@
 message(STATUS "==== Processing ${CMAKE_CURRENT_LIST_FILE} ====")
 
 # Add submodules inside lib/
+link_libraries(Retronomicon::Graphics)
 add_subdirectory(graphics)
 add_subdirectory(manager)
 add_subdirectory(asset)

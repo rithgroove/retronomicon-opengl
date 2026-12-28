@@ -18,3 +18,5 @@ target_link_libraries(retronomicon-opengl-input
         glfw
         glm
         )
+
+target_compile_definitions(retronomicon-opengl-input PUBLIC GLFW_INCLUDE_NONE)
