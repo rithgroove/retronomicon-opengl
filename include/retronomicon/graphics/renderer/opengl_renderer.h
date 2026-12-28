@@ -171,6 +171,8 @@ namespace retronomicon::opengl::graphics::renderer {
         /** Vertex Buffer Object */
         unsigned int m_VBO = 0;
 
+        unsigned int m_cropSampler = 0;
+
         /** Active shader program */
         unsigned int m_shaderProgram = 0;
     };

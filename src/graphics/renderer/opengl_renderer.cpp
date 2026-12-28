@@ -1,6 +1,7 @@
 #include "retronomicon/graphics/renderer/opengl_renderer.h"
 #include "retronomicon/graphics/opengl_texture.h"
 
+#include "retronomicon/graphics/renderer/quad_parameters.h"
 #include <iostream>
 #include <stdexcept>
 #include <glad/gl.h>
@@ -8,6 +9,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace retronomicon::opengl::graphics::renderer {
+
+using retronomicon::graphics::renderer::defaultClearColor;
+using retronomicon::graphics::renderer::QuadParameters;
 
 OpenGLRenderer::OpenGLRenderer(GLFWwindow* window, int width, int height)
     : m_window(window), m_width(width), m_height(height) {}
@@ -24,10 +28,17 @@ void OpenGLRenderer::init() {
 
     // --- Viewport & Clear Color ---
     glViewport(0, 0, m_width, m_height);
-    glClearColor(0.1f, 0.1f, 0.3f, 1.0f);
+    glClearColor(defaultClearColor.r(), defaultClearColor.g(), defaultClearColor.b(), 1.0f);
+
+    // Atlas regions must never interpolate across a neighbouring texel.
+    glGenSamplers(1, &m_cropSampler);
+    glSamplerParameteri(m_cropSampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glSamplerParameteri(m_cropSampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glSamplerParameteri(m_cropSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glSamplerParameteri(m_cropSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
     // --- Compile shaders ---
     const char* vertexSrc = R"(
@@ -54,13 +65,11 @@ void OpenGLRenderer::init() {
         out vec4 FragColor;
 
         uniform sampler2D uTexture;
-        uniform float uAlpha;
         uniform vec4 uColor;
 
         void main() {
             vec4 texColor = texture(uTexture, TexCoord);
             FragColor = texColor * uColor;
-            FragColor.a *= uAlpha;
         }
     )";
 
@@ -126,6 +135,8 @@ bool OpenGLRenderer::shouldClose() const {
 }
 
 void OpenGLRenderer::shutdown() {
+    if (m_cropSampler) glDeleteSamplers(1, &m_cropSampler);
+    m_cropSampler = 0;
     if (m_VAO) glDeleteVertexArrays(1, &m_VAO);
     if (m_VBO) glDeleteBuffers(1, &m_VBO);
     if (m_shaderProgram) glDeleteProgram(m_shaderProgram);
@@ -168,56 +179,41 @@ void OpenGLRenderer::renderQuad(std::shared_ptr<Texture> texture,
         return;
     }
 
+    const QuadParameters quad(target, source, alpha, color);
+    if (!quad.fits(*texture)) return;
     glUseProgram(m_shaderProgram);
 
-    float texW = (float)texture->getWidth();
-    float texH = (float)texture->getHeight();
-
-    // --- Transform ---
     glm::mat4 transform(1.0f);
-
-    float anchorModifierX = target.getWidth()*target.getAnchor().getX();
-    float anchorModifierY = target.getHeight()*target.getAnchor().getY();
-    float centerX = target.getX();
-    float centerY = target.getY();
-    transform = glm::translate(transform, glm::vec3(centerX,  centerY,0.0f));
+    transform = glm::translate(transform, glm::vec3(target.getX(), target.getY(), 0.0f));
     transform = glm::rotate(transform, glm::radians(rotation), glm::vec3(0, 0, 1));
-    transform = glm::translate(transform, glm::vec3(-anchorModifierX,  -anchorModifierY,0.0f));
-    transform = glm::scale(transform, glm::vec3(target.getWidth(), target.getHeight() , 1.0f));
+    transform = glm::translate(transform, glm::vec3(-quad.pivot.x, -quad.pivot.y, 0.0f));
+    transform = glm::scale(transform, glm::vec3(target.getWidth(), target.getHeight(), 1.0f));
 
-    // --- Texture UV from source rect ---
-    glm::vec2 texOffset(source.getX() / texW, source.getY() / texH);
-    glm::vec2 texScale(source.getWidth() / texW, source.getHeight() / texH);
+    const float texW = texture->getWidth();
+    const float texH = texture->getHeight();
+    const glm::vec2 texOffset(quad.source.getX() / texW, quad.source.getY() / texH);
+    const glm::vec2 texScale(quad.source.getWidth() / texW, quad.source.getHeight() / texH);
 
     GLint uTransformLoc = glGetUniformLocation(m_shaderProgram, "uTransform");
     GLint uTexOffsetLoc = glGetUniformLocation(m_shaderProgram, "uTexOffset");
     GLint uTexScaleLoc  = glGetUniformLocation(m_shaderProgram, "uTexScale");
-    GLint uAlphaLoc     = glGetUniformLocation(m_shaderProgram, "uAlpha");
     GLint uColorLoc     = glGetUniformLocation(m_shaderProgram, "uColor");
     GLint uTextureLoc   = glGetUniformLocation(m_shaderProgram, "uTexture");
 
     glUniformMatrix4fv(uTransformLoc, 1, GL_FALSE, &transform[0][0]);
     glUniform2fv(uTexOffsetLoc, 1, &texOffset[0]);
     glUniform2fv(uTexScaleLoc, 1, &texScale[0]);
-    glUniform1f(uAlphaLoc, alpha);
-
-    // Try to downcast Color → OpenGLColor
-    if (auto glColorPtr = dynamic_cast<const OpenGLColor*>(&color)) {
-        glUniform4fv(uColorLoc, 1, glColorPtr->toNative());
-    } else {
-        // fallback for non-OpenGL color
-        OpenGLColor tempColor(color);
-        glUniform4fv(uColorLoc, 1, tempColor.toNative());
-    }
-
+    glUniform4f(uColorLoc, quad.tint.r(), quad.tint.g(), quad.tint.b(), quad.tint.a());
     glUniform1i(uTextureLoc, 0);
 
     glActiveTexture(GL_TEXTURE0);
     glTex->bind();
+    glBindSampler(0, quad.isCrop(*texture) ? m_cropSampler : 0);
 
     glBindVertexArray(m_VAO);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glBindVertexArray(0);
+    glBindSampler(0, 0);
     glTex->unbind();
 }
 
