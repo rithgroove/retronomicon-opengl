@@ -44,6 +44,10 @@ namespace retronomicon::opengl::input {
         return m_events;
     }
 
+    bool GLFWRawInput::isQuitRequested() const {
+        return glfwWindowShouldClose(m_window) == GLFW_TRUE;
+    }
+
     bool GLFWRawInput::isKeyPressed(retronomicon::input::Key key) const {
         int glfwKey = toGLFWKey(key);
         if (glfwKey < 0)

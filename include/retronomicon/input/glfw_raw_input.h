@@ -18,6 +18,7 @@ namespace retronomicon::opengl::input {
         void clear() override;
 
         const std::vector<std::string>& getEvents() const override;
+        bool isQuitRequested() const override;
 
         bool isKeyPressed(retronomicon::input::Key key) const override;
 
