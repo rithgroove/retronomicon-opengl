@@ -2,11 +2,11 @@
 
 ## Project Structure
 
-`retronomicon-opengl` is the OpenGL backend for the RetroNomicon C++17 engine. Public headers live in `include/retronomicon/<subsystem>/` and match the implementation files in `src/<subsystem>/`. The subsystems are `asset`, `audio`, `graphics` (window, textures and `renderer/`), `input` (GLFW raw input and keys) and `manager` (texture manager).
+`retronomicon-opengl` is the OpenGL backend for the RetroNomicon C++17 engine. Public headers live in `include/retronomicon/<subsystem>/` and match the implementation files in `src/<subsystem>/`. The subsystems are `asset`, `graphics` (window, textures and `renderer/`), `input` (GLFW raw input and keys) and `manager` (texture manager).
 
-`src/CMakeLists.txt` builds the `retronomicon-opengl` library from the `graphics`, `manager`, `asset` and `input` subsystem targets and links the engine's `retronomicon` target. The OpenAL player and assets in `src/audio/` and `src/asset/` are not linked by the graphics target. `retronomicon-audio` owns the `retronomicon-audio-openal` target that compiles them.
+`src/CMakeLists.txt` builds the `retronomicon-opengl` library from the `graphics`, `manager`, `asset` and `input` subsystem targets and links the engine's `retronomicon` target. Audio players and assets live in `retronomicon-audio`.
 
-`external/` holds glad, GLFW, GLM and OpenAL. Edit them only when updating a pinned library.
+`external/` holds glad, GLFW and GLM. Edit them only when updating a pinned library.
 
 ## Build
 

@@ -16,7 +16,6 @@ set(RETRO_OPENGL_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include CACHE PATH "Ret
 add_subdirectory(external/glad)
 add_subdirectory(external/glfw)
 add_subdirectory(external/glm)
-add_subdirectory(external/openal)
 
 # Engine source (will add retronomicon-opengl library)
 add_subdirectory(src)

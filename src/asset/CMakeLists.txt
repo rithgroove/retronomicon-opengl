@@ -9,7 +9,6 @@ target_include_directories(
     ${RETRO_OPENGL_DIR}/include
     ${RETRO_OPENGL_DIR}/external/glad/include
     ${RETRO_OPENGL_DIR}/external/glfw/include
-    ${RETRO_OPENGL_DIR}/external/openal/include
 )
 
 target_link_libraries(retronomicon-opengl-asset
